@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>המשרד של ברק בכר</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kalam:wght@400;700&family=Assistant:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- איפוס כללי --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            /* רקע חדר */
+            background-color: #33af54;
+            background-image: radial-gradient(circle at 50% 50%, #095f11 0%, #010702 100%);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px;
+            font-family: 'Assistant', sans-serif;
+            overflow: hidden;
+        }
+
+        /* --- לוגו --- */
+        .header {
+            width: 100%;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: center;
+        }
+        .logo-circle {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: clamp(100px, 20vw, 220px);
+            background: transparent;
+            border: none;
+            box-shadow: none;
+        }
+        .logo-circle img {
+            width: 40%;
+            height: auto;
+            display: block;
+        }
+
+        /* --- המיכל הראשי --- */
+        .main-office {
+            display: flex;
+            width: 95%;
+            max-width: 1500px;
+            height: 80vh; /* גובה המשרד */
+            gap: 30px;
+        }
+
+        /* =========================================
+           צד שמאל: הלוח הטקטי (מגרש ירוק)
+        ========================================= */
+        .tactical-board {
+            flex: 2; /* תופס 2/3 מהרוחב */
+            position: relative;
+            /* מסגרת אלומיניום */
+            border: 12px solid #d0d0d0;
+            border-radius: 6px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            
+            /* רקע דשא ירוק עם פסים */
+            background-color: #4CAF50;
+            background-image: repeating-linear-gradient(
+                90deg,
+                transparent,
+                transparent 50px,
+                rgba(0,0,0,0.05) 50px,
+                rgba(0,0,0,0.05) 100px
+            );
+            overflow: hidden;
+        }
+
+        /* --- סימוני מגרש (לבנים) --- */
+        .field-lines {
+            position: absolute;
+            top: 25px; bottom: 25px; left: 25px; right: 25px;
+            border: 2px solid rgba(255,255,255,0.8); /* קו לבן */
+        }
+        
+        .field-lines::after { /* קו אמצע */
+            content: ''; position: absolute;
+            top: 0; bottom: 0; left: 50%;
+            width: 2px; background: rgba(255,255,255,0.8);
+            transform: translateX(-50%);
+        }
+        
+        .center-circle { /* עיגול אמצע */
+            position: absolute; top: 50%; left: 50%;
+            width: 120px; height: 120px;
+            border: 2px solid rgba(255,255,255,0.8);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .box { /* רחבות ה-16 */
+            position: absolute; top: 50%;
+            width: 80px; height: 220px;
+            border: 2px solid rgba(255,255,255,0.8);
+            transform: translateY(-50%);
+        }
+        .box-left { left: 0; border-left: none; }
+        .box-right { right: 0; border-right: none; }
+
+        /* ברק על הלוח (פלסטיק) */
+        .gloss {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 40%);
+            pointer-events: none; z-index: 2;
+        }
+
+        /* --- שחקנים (מגנטים) --- */
+        .player {
+            width: 40px; height: 40px;
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-weight: bold; font-size: 0.9rem; color: #fff;
+            border: 2px solid #fff;
+            box-shadow: 2px 3px 5px rgba(0,0,0,0.4);
+            z-index: 5;
+        }
+        .tactical-board .player {
+            position: absolute;
+            cursor: grab;
+        }
+        .p-red { background: radial-gradient(circle at 30% 30%, #3d9742, #034f14); }
+        .p-blue { background: radial-gradient(circle at 30% 30%, #8d4f94, #aa7dbf); }
+
+        .draw-layer {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 8;
+        }
+
+        .draw-layer line,
+        .draw-layer path,
+        .draw-layer circle {
+            pointer-events: none;
+        }
+
+        .tactical-board.drawing .draw-layer {
+            pointer-events: auto;
+        }
+
+        .tactical-board.drawing .player {
+            pointer-events: none;
+        }
+
+        .board-controls {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 40px);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 12px;
+            z-index: 15;
+            max-width: none;
+        }
+
+        .board-button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 22px;
+            background-color: #ffffff;
+            color: #0f5c1a;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        .board-button:hover {
+            background-color: #e6f6ea;
+        }
+
+        .board-button.active {
+            background-color: #0f5c1a;
+            color: #ffffff;
+        }
+
+        .board-select {
+            padding: 8px 12px;
+            border-radius: 22px;
+            border: none;
+            background-color: #ffffff;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            color: #0f5c1a;
+            cursor: pointer;
+        }
+
+        .undo-button {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            padding: 8px 14px;
+            border: none;
+            border-radius: 30px;
+            background-color: rgba(255,255,255,0.95);
+            color: #0f5c1a;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+            z-index: 20;
+        }
+
+        .undo-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+
+        /* =========================================
+           צד ימין: לוח השעם (Scattered Notes)
+        ========================================= */
+        .bench-area {
+            flex: 0 0 110px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            padding: 15px 5px;
+        }
+        .bench-title {
+            font-weight: bold;
+            color: #fefefe;
+        }
+        .bench-players {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: center;
+        }
+        .bench-reset-button {
+            margin-top: 18px;
+            padding: 8px 14px;
+            border: none;
+            border-radius: 18px;
+            background-color: #ffffff;
+            color: #0f5c1a;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+        }
+        .bench-player {
+            background: radial-gradient(circle at 30% 30%, #555b73, #1f233a);
+            width: 42px;
+            height: 42px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            border: 2px solid #d5d6e2;
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        .bench-player.selected {
+            border-color: #26ff89;
+            transform: scale(1.05);
+        }
+        .cork-board {
+            flex: 1.2; /* הלוח גדל קצת כדי להכיל את הפתקיות */
+            position: relative; /* חובה כדי למקם את הפתקיות אבסולוטית */
+            padding: 20px;
+            padding-top: 60px;
+            /* טקסטורת שעם */
+            background-color: #bc8f66;
+            background-image: url("data:image/svg+xml,%3Csvg width='6' height='6' viewBox='0 0 6 6' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%239c7352' fill-opacity='0.4' fill-rule='evenodd'%3E%3Cpath d='M5 0h1L0 6V5zM6 5v1H5z'/%3E%3C/g%3E%3C/svg%3E");
+            
+            border: 15px solid #6d4c41; /* מסגרת עץ */
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.4), 0 10px 20px rgba(0,0,0,0.5);
+            border-radius: 4px;
+        }
+        .cork-title {
+            position: absolute;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: 'Assistant', sans-serif;
+            font-weight: 700;
+            font-size: 1.4rem;
+            color: #fff2d9;
+            letter-spacing: 1px;
+        }
+
+        /* --- פתקיות מרובעות --- */
+        .square-note {
+            position: absolute; /* מיקום חופשי בלוח */
+            width: 140px;
+            height: 140px;
+            padding: 15px;
+            padding-top: 25px; /* מקום לנעץ */
+            font-family: 'Kalam', cursive;
+            font-size: 1rem;
+            line-height: 1.2;
+            text-align: center;
+            display: flex; justify-content: center; align-items: center;
+            box-shadow: 5px 5px 10px rgba(0,0,0,0.3); /* צל חזק לעומק */
+            transition: transform 0.2s;
+            cursor: pointer;
+        }
+
+        /* צבעים: לבן וירוק */
+        .bg-white { background-color: #ffffff; color: #333; }
+        .bg-green { background-color: #40a556; color: #ffffff; } /* ירוק פתקית בהיר */
+
+        /* הנעץ (Pin) */
+        .square-note::before {
+            content: '';
+            position: absolute;
+            top: 5px; left: 50%; transform: translateX(-50%);
+            width: 14px; height: 14px;
+            background: radial-gradient(circle at 40% 40%, #13882c, #0d551d); /* נעץ אדום */
+            border-radius: 50%;
+            box-shadow: 1px 2px 3px rgba(0,0,0,0.5);
+            z-index: 10;
+        }
+
+        /* אפקט ריחוף */
+        .square-note:hover {
+            transform: scale(1.1) rotate(0deg) !important;
+            z-index: 100; /* עולה מעל כולם */
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="logo-circle">
+            <img src="image/logo haifa.png" alt="לוגו מכבי חיפה">
+        </div>
+    </div>
+
+    <div class="main-office">
+
+        <div class="bench-area">
+            <div class="bench-title">שחקני ספסל</div>
+            <div class="bench-players">
+                <div class="player bench-player">סטיוארט</div>
+                <div class="player bench-player">חזיזה</div>
+                <div class="player bench-player">ינון</div>
+                <div class="player bench-player">אגבה</div>
+                <div class="player bench-player">סוף</div>
+                <div class="player bench-player">נהואל</div>
+                <div class="player bench-player">קאני</div>
+                <div class="player bench-player">יובה</div>
+                <div class="player bench-player">כיוף</div>
+            </div>
+            <button class="bench-reset-button" type="button">איפוס חילופים</button>
+        </div>
+
+        <div class="tactical-board">
+            <button class="undo-button" type="button" disabled>חזור צעד</button>
+            <div class="gloss"></div>
+            
+            <div class="field-lines">
+                <div class="center-circle"></div>
+                <div class="box box-left"></div>
+                <div class="box box-right"></div>
+            </div>
+
+            <div class="player p-blue" style="top: 48%; left: 3%;">GK</div>
+
+            <div class="player p-red" style="top: 15%; left: 30%;">קורנו</div>
+            <div class="player p-red" style="top: 38%; left: 20%;">שון</div>
+            <div class="player p-red" style="top: 58%; left: 20%;">ליסב</div>
+            <div class="player p-red" style="top: 80%; left: 30%;">זסנו</div>
+
+            <div class="player p-red" style="top: 28%; left: 45%;">עלי</div>
+            <div class="player p-red" style="top: 48%; left: 58%;">אוחנה</div>
+            <div class="player p-red" style="top: 68%; left: 45%;">איתן</div>
+
+            <div class="player p-red" style="top: 15%; left: 60%;">גורה</div>
+            <div class="player p-red" style="top: 48%; left: 75%;">מלמד</div>
+            <div class="player p-red" style="top: 80%; left: 60%;">סייף</div>
+
+            <svg class="draw-layer" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrow-head" markerWidth="10" markerHeight="10" refX="6" refY="3" orient="auto" markerUnits="strokeWidth">
+                        <path d="M0,0 L6,3 L0,6 Z" fill="#ffffff" />
+                    </marker>
+                </defs>
+            </svg>
+
+            <div class="board-controls">
+                <button class="board-button draw-toggle" type="button">מצב ציור: כבוי</button>
+                <select class="board-select draw-type-select">
+                    <option value="arrow-straight" selected>חץ ישר</option>
+                    <option value="arrow-curved-right">חץ מעוגל ימינה</option>
+                    <option value="arrow-curved-left">חץ מעוגל שמאלה</option>
+                    <option value="circle">סימון עיגול</option>
+                    <option value="x">סימון איקס</option>
+                </select>
+                <button class="board-button clear-drawings" type="button">איפוס ציור</button>
+                <button class="board-button reset-button" type="button">איפוס מערך</button>
+            </div>
+        </div>
+
+        <div class="cork-board">
+            
+            <div class="cork-title">דברים חשובים</div>
+            
+            <div class="square-note bg-white" style="top: 10%; left: 10%; transform: rotate(5deg);">
+                לעבוד על משחק לחץ
+            </div>
+
+            <div class="square-note bg-green" style="top: 70%; left: 25%; transform: rotate(4deg);">
+                חיפוש ווינגרים לינואר
+            </div>
+
+            <div class="square-note bg-white" style="top: 50%; right: 10%; transform: rotate(-2deg);">
+                הכנת וידאו לאימון מסכם מול בית״ר
+            </div>
+
+            <div class="square-note bg-green" style="top: 15%; right: 15%; transform: rotate(-5deg);">
+                  יילה בטאי מורחק <br><br>עלי מוחמד - מוצהב!
+            </div>
+
+             <div class="square-note bg-green" style="top: 40%; left: 15%; transform: rotate(-6deg);">
+                ישיבת סקאוטינג ב-14:00
+            </div>
+
+    </div>
+
+    </div>
+
+    <script>
+        const tacticalBoard = document.querySelector('.tactical-board');
+        const fieldPlayers = document.querySelectorAll('.tactical-board .player');
+        const benchPlayers = document.querySelectorAll('.bench-player');
+        const resetButton = document.querySelector('.reset-button');
+        const benchResetButton = document.querySelector('.bench-reset-button');
+        const drawLayer = document.querySelector('.draw-layer');
+        const drawToggleButton = document.querySelector('.draw-toggle');
+        const clearDrawingsButton = document.querySelector('.clear-drawings');
+        const drawTypeSelect = document.querySelector('.draw-type-select');
+        const undoButton = document.querySelector('.undo-button');
+        let activePlayer = null;
+        let pointerOffsetX = 0;
+        let pointerOffsetY = 0;
+        let activePointerId = null;
+        let isDrawingMode = false;
+        let isDrawingShape = false;
+        let activeDrawing = null;
+        let drawingPointerId = null;
+        let currentDrawType = drawTypeSelect?.value || 'arrow-straight';
+        let playerDragStart = null;
+        const actionStack = [];
+        let selectedBenchPlayer = null;
+
+        const strokeColor = 'rgba(255,255,255,0.9)';
+        const strokeWidth = 4;
+
+        const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+
+        const captureNames = (collection) =>
+            Array.from(collection).map((player) => ({
+                player,
+                name: player.textContent.trim(),
+            }));
+
+        const restoreNames = (stateList = []) => {
+            stateList.forEach(({ player, name }) => {
+                if (player && typeof name === 'string') {
+                    player.textContent = name;
+                }
+            });
+        };
+
+        const getRelativePosition = (event) => {
+            const boardRect = tacticalBoard.getBoundingClientRect();
+            return {
+                x: clamp(event.clientX - boardRect.left, 0, boardRect.width),
+                y: clamp(event.clientY - boardRect.top, 0, boardRect.height),
+            };
+        };
+
+        const createSvgElement = (tag) => document.createElementNS('http://www.w3.org/2000/svg', tag);
+
+        const updateUndoState = () => {
+            if (undoButton) {
+                undoButton.disabled = actionStack.length === 0;
+            }
+        };
+
+        const pushAction = (action) => {
+            actionStack.push(action);
+            updateUndoState();
+        };
+
+        const handleUndo = () => {
+            const lastAction = actionStack.pop();
+            if (!lastAction) {
+                updateUndoState();
+                return;
+            }
+
+            switch (lastAction.type) {
+                case 'player-move': {
+                    lastAction.player.style.top = lastAction.prevTop;
+                    lastAction.player.style.left = lastAction.prevLeft;
+                    break;
+                }
+                case 'drawing': {
+                    lastAction.elements.forEach((element) => element.remove());
+                    break;
+                }
+                case 'player-swap': {
+                    if (lastAction.benchPlayer && lastAction.fieldPlayer) {
+                        lastAction.benchPlayer.textContent = lastAction.benchName;
+                        lastAction.fieldPlayer.textContent = lastAction.fieldName;
+                    }
+                    break;
+                }
+                case 'bench-reset': {
+                    restoreNames(lastAction.prevBenchState);
+                    restoreNames(lastAction.prevFieldState);
+                    break;
+                }
+                default:
+                    break;
+            }
+
+            updateUndoState();
+        };
+
+        const swapPlayerLabels = (benchPlayer, fieldPlayer) => {
+            if (!benchPlayer || !fieldPlayer) return;
+            const benchName = benchPlayer.textContent.trim();
+            const fieldName = fieldPlayer.textContent.trim();
+            if (benchName === fieldName) return;
+            benchPlayer.textContent = fieldName;
+            fieldPlayer.textContent = benchName;
+            pushAction({
+                type: 'player-swap',
+                benchPlayer,
+                fieldPlayer,
+                benchName,
+                fieldName,
+            });
+        };
+
+        const clearBenchSelection = () => {
+            if (selectedBenchPlayer) {
+                selectedBenchPlayer.classList.remove('selected');
+                selectedBenchPlayer = null;
+            }
+        };
+
+        const applyStrokeStyle = (element, { withArrowHead = false } = {}) => {
+            element.dataset.drawingElement = 'true';
+            element.setAttribute('stroke', strokeColor);
+            element.setAttribute('stroke-width', strokeWidth);
+            element.setAttribute('fill', 'none');
+            element.setAttribute('stroke-linecap', 'round');
+            element.setAttribute('stroke-linejoin', 'round');
+            if (withArrowHead) {
+                element.setAttribute('marker-end', 'url(#arrow-head)');
+            }
+            return element;
+        };
+
+        const startDrawingShape = (type, start) => {
+            if (!drawLayer) return null;
+            switch (type) {
+                case 'arrow-straight': {
+                    const line = applyStrokeStyle(createSvgElement('line'), { withArrowHead: true });
+                    line.setAttribute('x1', start.x);
+                    line.setAttribute('y1', start.y);
+                    line.setAttribute('x2', start.x);
+                    line.setAttribute('y2', start.y);
+                    drawLayer.appendChild(line);
+                    return { type, element: line, startX: start.x, startY: start.y };
+                }
+                case 'arrow-curved-right':
+                case 'arrow-curved-left': {
+                    const path = applyStrokeStyle(createSvgElement('path'), { withArrowHead: true });
+                    path.setAttribute('d', `M ${start.x} ${start.y} L ${start.x} ${start.y}`);
+                    drawLayer.appendChild(path);
+                    const curveDirection = type === 'arrow-curved-left' ? -1 : 1;
+                    return { type, element: path, startX: start.x, startY: start.y, curveDirection };
+                }
+                case 'circle': {
+                    const circle = applyStrokeStyle(createSvgElement('circle'));
+                    circle.setAttribute('cx', start.x);
+                    circle.setAttribute('cy', start.y);
+                    circle.setAttribute('r', 8);
+                    drawLayer.appendChild(circle);
+                    return { type, element: circle, startX: start.x, startY: start.y };
+                }
+                case 'x': {
+                    const lineA = applyStrokeStyle(createSvgElement('line'));
+                    const lineB = applyStrokeStyle(createSvgElement('line'));
+                    lineA.setAttribute('x1', start.x);
+                    lineA.setAttribute('y1', start.y);
+                    lineA.setAttribute('x2', start.x);
+                    lineA.setAttribute('y2', start.y);
+                    lineB.setAttribute('x1', start.x);
+                    lineB.setAttribute('y1', start.y);
+                    lineB.setAttribute('x2', start.x);
+                    lineB.setAttribute('y2', start.y);
+                    drawLayer.append(lineA, lineB);
+                    return { type, lines: [lineA, lineB], startX: start.x, startY: start.y };
+                }
+                default:
+                    return null;
+            }
+        };
+
+        const updateDrawingShape = (context, current) => {
+            if (!context) return;
+            switch (context.type) {
+                case 'arrow-straight': {
+                    context.element.setAttribute('x2', current.x);
+                    context.element.setAttribute('y2', current.y);
+                    break;
+                }
+                case 'arrow-curved-right':
+                case 'arrow-curved-left': {
+                    const dx = current.x - context.startX;
+                    const dy = current.y - context.startY;
+                    const distance = Math.sqrt(dx * dx + dy * dy) || 1;
+                    const midX = (context.startX + current.x) / 2;
+                    const midY = (context.startY + current.y) / 2;
+                    const normX = -dy / distance;
+                    const normY = dx / distance;
+                    const curveStrength = Math.min(120, distance * 0.35);
+                    const direction = context.curveDirection ?? 1;
+                    const controlX = midX + normX * curveStrength * direction;
+                    const controlY = midY + normY * curveStrength * direction;
+                    context.element.setAttribute('d', `M ${context.startX} ${context.startY} Q ${controlX} ${controlY} ${current.x} ${current.y}`);
+                    break;
+                }
+                case 'circle': {
+                    const radius = Math.max(8, Math.hypot(current.x - context.startX, current.y - context.startY));
+                    context.element.setAttribute('r', radius);
+                    break;
+                }
+                case 'x': {
+                    const size = Math.max(8, Math.max(Math.abs(current.x - context.startX), Math.abs(current.y - context.startY)));
+                    const [lineA, lineB] = context.lines;
+                    lineA.setAttribute('x1', context.startX - size);
+                    lineA.setAttribute('y1', context.startY - size);
+                    lineA.setAttribute('x2', context.startX + size);
+                    lineA.setAttribute('y2', context.startY + size);
+                    lineB.setAttribute('x1', context.startX - size);
+                    lineB.setAttribute('y1', context.startY + size);
+                    lineB.setAttribute('x2', context.startX + size);
+                    lineB.setAttribute('y2', context.startY - size);
+                    break;
+                }
+                default:
+                    break;
+            }
+        };
+
+        const getDrawingElements = (context) => {
+            if (!context) return [];
+            if (context.type === 'x') {
+                return context.lines.slice();
+            }
+            return context.element ? [context.element] : [];
+        };
+
+        const handlePointerMove = (event) => {
+            if (!activePlayer) return;
+
+            const boardRect = tacticalBoard.getBoundingClientRect();
+            let newLeft = event.clientX - boardRect.left - pointerOffsetX;
+            let newTop = event.clientY - boardRect.top - pointerOffsetY;
+
+            const maxLeft = boardRect.width - activePlayer.offsetWidth;
+            const maxTop = boardRect.height - activePlayer.offsetHeight;
+
+            newLeft = clamp(newLeft, 0, maxLeft);
+            newTop = clamp(newTop, 0, maxTop);
+
+            activePlayer.style.left = `${newLeft}px`;
+            activePlayer.style.top = `${newTop}px`;
+        };
+
+        const handlePointerUp = (event) => {
+            if (!activePlayer) return;
+            const releasedPlayer = activePlayer;
+            releasedPlayer.style.cursor = 'grab';
+            releasedPlayer.releasePointerCapture?.(activePointerId);
+            activePlayer = null;
+            activePointerId = null;
+            document.removeEventListener('pointermove', handlePointerMove);
+            document.removeEventListener('pointerup', handlePointerUp);
+            document.removeEventListener('pointercancel', handlePointerUp);
+
+            if (
+                event?.type === 'pointerup' &&
+                playerDragStart &&
+                playerDragStart.player === releasedPlayer
+            ) {
+                const prevTop = playerDragStart.top;
+                const prevLeft = playerDragStart.left;
+                const newTop = releasedPlayer.style.top;
+                const newLeft = releasedPlayer.style.left;
+
+                if (prevTop !== newTop || prevLeft !== newLeft) {
+                    pushAction({
+                        type: 'player-move',
+                        player: releasedPlayer,
+                        prevTop,
+                        prevLeft,
+                        newTop,
+                        newLeft,
+                    });
+                }
+            }
+
+            playerDragStart = null;
+        };
+
+        [...fieldPlayers, ...benchPlayers].forEach((player) => {
+            if (!player.dataset.initialName) {
+                player.dataset.initialName = player.textContent.trim();
+            }
+        });
+
+        fieldPlayers.forEach((player) => {
+            player.dataset.initialTop = player.style.top;
+            player.dataset.initialLeft = player.style.left;
+
+            player.addEventListener('pointerdown', (event) => {
+                event.preventDefault();
+                activePlayer = player;
+                activePointerId = event.pointerId;
+                playerDragStart = {
+                    player,
+                    top: player.style.top,
+                    left: player.style.left,
+                };
+
+                const playerRect = player.getBoundingClientRect();
+                pointerOffsetX = event.clientX - playerRect.left;
+                pointerOffsetY = event.clientY - playerRect.top;
+
+                player.style.cursor = 'grabbing';
+                player.setPointerCapture?.(activePointerId);
+
+                document.addEventListener('pointermove', handlePointerMove);
+                document.addEventListener('pointerup', handlePointerUp);
+                document.addEventListener('pointercancel', handlePointerUp);
+            });
+        });
+
+        fieldPlayers.forEach((player) => {
+            player.addEventListener('click', () => {
+                if (!selectedBenchPlayer) return;
+                swapPlayerLabels(selectedBenchPlayer, player);
+                clearBenchSelection();
+            });
+        });
+
+        benchPlayers.forEach((benchPlayer) => {
+            benchPlayer.addEventListener('click', () => {
+                if (selectedBenchPlayer === benchPlayer) {
+                    benchPlayer.classList.remove('selected');
+                    selectedBenchPlayer = null;
+                    return;
+                }
+                clearBenchSelection();
+                selectedBenchPlayer = benchPlayer;
+                benchPlayer.classList.add('selected');
+            });
+        });
+
+        benchResetButton?.addEventListener('click', () => {
+            const prevBenchState = captureNames(benchPlayers);
+            const prevFieldState = captureNames(fieldPlayers);
+            benchPlayers.forEach((player) => {
+                player.textContent = player.dataset.initialName || player.textContent;
+            });
+            fieldPlayers.forEach((player) => {
+                player.textContent = player.dataset.initialName || player.textContent;
+            });
+            clearBenchSelection();
+            pushAction({
+                type: 'bench-reset',
+                prevBenchState,
+                prevFieldState,
+            });
+        });
+
+        resetButton?.addEventListener('click', () => {
+            fieldPlayers.forEach((player) => {
+                player.style.top = player.dataset.initialTop;
+                player.style.left = player.dataset.initialLeft;
+            });
+        });
+
+        const stopShapeDrawing = ({ save } = { save: true }) => {
+            if (!isDrawingShape || !activeDrawing) return;
+
+            const elements = getDrawingElements(activeDrawing);
+            if (save && elements.length) {
+                pushAction({
+                    type: 'drawing',
+                    elements,
+                });
+            } else {
+                elements.forEach((element) => element.remove());
+            }
+
+            isDrawingShape = false;
+            activeDrawing = null;
+            drawLayer?.releasePointerCapture?.(drawingPointerId);
+            drawingPointerId = null;
+        };
+
+        drawLayer?.addEventListener('pointerdown', (event) => {
+            if (!isDrawingMode) return;
+            event.preventDefault();
+            const start = getRelativePosition(event);
+            const drawingContext = startDrawingShape(currentDrawType, start);
+            if (!drawingContext) return;
+            isDrawingShape = true;
+            activeDrawing = drawingContext;
+            drawingPointerId = event.pointerId;
+            drawLayer.setPointerCapture?.(drawingPointerId);
+        });
+
+        drawLayer?.addEventListener('pointermove', (event) => {
+            if (!isDrawingShape || !activeDrawing) return;
+            event.preventDefault();
+            const current = getRelativePosition(event);
+            updateDrawingShape(activeDrawing, current);
+        });
+
+        drawLayer?.addEventListener('pointerup', () => stopShapeDrawing({ save: true }));
+        drawLayer?.addEventListener('pointerleave', () => stopShapeDrawing({ save: false }));
+        drawLayer?.addEventListener('pointercancel', () => stopShapeDrawing({ save: false }));
+
+        drawToggleButton?.addEventListener('click', () => {
+            isDrawingMode = !isDrawingMode;
+            tacticalBoard.classList.toggle('drawing', isDrawingMode);
+            drawToggleButton.textContent = isDrawingMode ? 'מצב ציור: פעיל' : 'מצב ציור: כבוי';
+            drawToggleButton.classList.toggle('active', isDrawingMode);
+            if (!isDrawingMode) {
+                stopShapeDrawing({ save: false });
+            }
+        });
+
+        drawTypeSelect?.addEventListener('change', (event) => {
+            currentDrawType = event.target.value;
+        });
+
+        clearDrawingsButton?.addEventListener('click', () => {
+            stopShapeDrawing({ save: false });
+            drawLayer?.querySelectorAll('[data-drawing-element="true"]').forEach((element) => element.remove());
+        });
+
+        undoButton?.addEventListener('click', handleUndo);
+        updateUndoState();
+    </script>
+</body>
+</html>
